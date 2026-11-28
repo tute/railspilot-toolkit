@@ -147,7 +147,7 @@
     "codebase-readiness@dgalarza-workflows": false,
     "code-simplifier@claude-plugins-official": false,
     "evals-skills@hamelsmu-evals-skills": false,
-    "cc-plugin-you-should-know@builtin": true
+    "cc-plugin-you-should-know@builtin": false
   },
   "extraKnownMarketplaces": {
     "anthropic-agent-skills": {
