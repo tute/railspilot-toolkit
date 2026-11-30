@@ -77,6 +77,9 @@ inside_roots() {
 
 n=0
 unclear=0
+segno=0
+hn=0
+hd=0
 w=''
 f=''
 inword=0
@@ -99,6 +102,58 @@ add_op() {
   [ "$redir" = 1 ] && unclear=1
   T_WORD[n]='' T_FLAG[n]='' T_OP[n]=$1
   n=$((n + 1))
+  segno=$((segno + 1))
+}
+
+read_heredoc_op() {
+  local d='' q=0 strip=0 ch
+  i=$((i + 2))
+  [ "${s:i:1}" = - ] && { strip=1; i=$((i + 1)); }
+  while case ${s:i:1} in ' ' | $'\t') true ;; *) false ;; esac; do i=$((i + 1)); done
+  while [ $i -lt $len ]; do
+    ch=${s:i:1}
+    case $ch in
+      ' ' | $'\t' | $'\n' | ';' | '&' | '|' | '<' | '>' | '(' | ')') break ;;
+      "'" | '"')
+        q=1
+        i=$((i + 1))
+        while [ $i -lt $len ] && [ "${s:i:1}" != "$ch" ]; do d="$d${s:i:1}"; i=$((i + 1)); done
+        [ $i -lt $len ] || return 1
+        ;;
+      \\) q=1; i=$((i + 1)); d="$d${s:i:1}" ;;
+      *) d="$d$ch" ;;
+    esac
+    i=$((i + 1))
+  done
+  [ -n "$d" ] || return 1
+  H_DELIM[hn]=$d H_STRIP[hn]=$strip H_QUOTED[hn]=$q H_SEG[hn]=$segno
+  hn=$((hn + 1))
+  i=$((i - 1))
+}
+
+read_heredoc_bodies() {
+  local rest line cmp body
+  while [ "$hd" -lt "$hn" ]; do
+    body=''
+    while :; do
+      [ $i -lt $((len - 1)) ] || return 1
+      rest=${s:i+1}
+      line=${rest%%$'\n'*}
+      i=$((i + ${#line} + 1))
+      cmp=$line
+      if [ "${H_STRIP[hd]}" = 1 ]; then
+        while [ "${cmp#$'\t'}" != "$cmp" ]; do cmp=${cmp#$'\t'}; done
+      fi
+      [ "$cmp" = "${H_DELIM[hd]}" ] && break
+      body="$body$line
+"
+    done
+    if [ "${H_QUOTED[hd]}" = 0 ]; then
+      case $body in *'$('* | *'`'*) return 1 ;; esac
+    fi
+    SEG_BODY[H_SEG[hd]]="${SEG_BODY[H_SEG[hd]]:-}$body"
+    hd=$((hd + 1))
+  done
 }
 
 tokenize() {
@@ -108,7 +163,10 @@ tokenize() {
     nx=${s:i+1:1}
     case $c in
       ' ' | $'\t') flush ;;
-      $'\n') add_op ';' ;;
+      $'\n')
+        add_op ';'
+        read_heredoc_bodies || { unclear=1; return; }
+        ;;
       "'")
         inword=1
         j=$((i + 1))
@@ -152,8 +210,13 @@ tokenize() {
         inword=1 w="$w$c"
         ;;
       '#')
-        if [ "$inword" = 0 ]; then break; fi
-        w="$w$c"
+        if [ "$inword" = 0 ]; then
+          j=${s:i}
+          j=${j%%$'\n'*}
+          i=$((i + ${#j} - 1))
+        else
+          w="$w$c"
+        fi
         ;;
       ';')
         [ "$nx" = ';' ] && { unclear=1; return; }
@@ -173,6 +236,11 @@ tokenize() {
         ;;
       '>' | '<')
         case $w in *[!0-9]* | '') flush ;; *) [ -z "$f" ] && w='' inword=0 || flush ;; esac
+        if [ "$c$nx" = '<<' ] && [ "${s:i+2:1}" != '<' ]; then
+          read_heredoc_op || { unclear=1; return; }
+          i=$((i + 1))
+          continue
+        fi
         case $c$nx in '<<' | '<(' | '>(') unclear=1; return ;; esac
         case $nx in '>' | '|') i=$((i + 1)); nx=${s:i+1:1} ;; esac
         if [ "$nx" = '&' ]; then
@@ -188,14 +256,27 @@ tokenize() {
   done
   flush
   [ "$redir" = 1 ] && unclear=1
+  [ "$hd" -lt "$hn" ] && unclear=1
 }
 
 tokenize "$cmd"
 
+nl=$'\n'
+tab=$'\t'
+fetch_re=$'(^|[;&|(`\n])[ \t]*([^ \t\n;&|()`]*/)?(curl|wget)([ \t\n;&|)`]|$)'
+
+risky_text() {
+  case " $1" in
+    *[\ \;\&\|\(\`/\$\'\"]rm* | *"$nl"rm* | *"$tab"rm*) printf 'rm'; return ;;
+  esac
+  [[ $1 =~ $fetch_re ]] && printf 'curl or wget'
+  return 0
+}
+
 if [ "$unclear" = 1 ]; then
-  case " $cmd" in
-    *[\ \;\&\|\(\`/\$\'\"]rm*) decide ask "Could not parse this command to check its rm targets" ;;
-    *curl* | *wget*) decide ask "Could not parse this command that downloads with curl or wget" ;;
+  case $(risky_text "$cmd") in
+    rm) decide ask "Could not parse this command to check its rm targets" ;;
+    ?*) decide ask "Could not parse this command that downloads with curl or wget" ;;
   esac
   exit 0
 fi
@@ -323,8 +404,10 @@ check_rm() {
 }
 
 check_segment() {
-  local s=$1 e=$2 prev=$3 cmd0 base i sub assign=0
+  local s=$1 e=$2 prev=$3 cmd0 base i sub assign=0 risk
   seg=other
+  case $prev in '|' | '|&') ;; *) piped_body='' ;; esac
+  piped_body="$piped_body${SEG_BODY[$4]:-}"
   while [ $s -lt $e ]; do
     case ${T_WORD[s]} in
       [A-Za-z_]*=*) assign=1; s=$((s + 1)) ;;
@@ -367,6 +450,8 @@ check_segment() {
     curl | wget) fetched=1 ;;
     sh | bash | zsh | dash | ksh | fish | python | python3 | ruby | node | perl)
       [ "$fetched" = 1 ] && decide ask "Pipes downloaded content into $base"
+      risk=$(risky_text "$piped_body")
+      [ -n "$risk" ] && decide ask "A heredoc that runs in $base uses $risk"
       ;;
     pnpm)
       sub=$(first_sub $((s + 1)) "$e")
@@ -429,10 +514,13 @@ check_segment() {
 i=0
 start=0
 prev=''
+segi=0
+piped_body=''
 all_safe=1
 while [ $i -le $n ]; do
   if [ $i = $n ] || [ -n "${T_OP[i]}" ]; then
-    check_segment "$start" "$i" "$prev"
+    check_segment "$start" "$i" "$prev" "$segi"
+    segi=$((segi + 1))
     [ "$seg" = other ] && all_safe=0
     [ $i -lt $n ] && prev=${T_OP[i]}
     start=$((i + 1))
