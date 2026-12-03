@@ -253,6 +253,11 @@ A unique index or check constraint with no counterpart in the application turns 
 A model holds the closed set its column enforces; the sentence a person reads is view formatting, and a `SimpleDelegator` presenter moves it out without changing a single call site the way a helper would.
 **Detection:** `def *_label`, `humanize`, `to_sentence`, or an interpolated user-facing sentence in `app/models/`.
 
+### ARCH-10: No Class Is Initialized in a View
+
+A template that builds its own object (`<% steps = IntakeStepsPresenter.new(@case) %>`) decides which object it renders, repeats that construction in every template that needs it, and hides it from controller tests. Build it in the controller, expose it with a memoized `helper_method`, and pass it to partials as a local named for what it is, so the call reads `render "intakes/steps", intake_steps:`.
+**Detection:** `\.new\b` in `.erb` or other template files in the diff.
+
 ## Deploy Safety
 
 ### SAFE-01: Migrations Must Survive Rolling Deploys
