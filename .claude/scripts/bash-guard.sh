@@ -264,6 +264,9 @@ tokenize "$cmd"
 nl=$'\n'
 tab=$'\t'
 fetch_re=$'(^|[;&|(`\n])[ \t]*([^ \t\n;&|()`]*/)?(curl|wget)([ \t\n;&|)`]|$)'
+no_body="Add a body to the commit message after a blank line: what was wrong before and why this change is needed."
+commit_re=$'git[ \t]+commit[^\n]*-m[ \t]*"\\$\\(cat[ \t]*<<-?[\'"]?([A-Za-z_]+)[\'"]?\n[^\n]*\n[ \t]*([A-Za-z_]+)([^A-Za-z_]|$)'
+[[ $cmd =~ $commit_re ]] && [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}" ] && decide deny "$no_body"
 
 risky_text() {
   case " $1" in
@@ -403,6 +406,23 @@ check_rm() {
   acted=1
 }
 
+check_commit() {
+  local i=$1 msg='' a rest
+  while [ $i -lt $2 ]; do
+    a=${T_WORD[i]}
+    case $a in
+      --fixup* | --squash* | -e | --edit) return 0 ;;
+      -m | -[a-z]*m | --message) i=$((i + 1)); msg="$msg${msg:+$nl$nl}${T_WORD[i]:-}" ;;
+      --message=*) msg="$msg${msg:+$nl$nl}${a#*=}" ;;
+    esac
+    i=$((i + 1))
+  done
+  [ -n "$msg" ] || return 0
+  rest=${msg#*$nl$nl}
+  [ "$rest" != "$msg" ] && printf '%s\n' "$rest" | grep -qvE '^([A-Za-z]+-[A-Za-z-]+:.*|[[:space:]]*)$' && return 0
+  decide deny "$no_body"
+}
+
 check_segment() {
   local s=$1 e=$2 prev=$3 cmd0 base i sub assign=0 risk
   seg=other
@@ -447,6 +467,7 @@ check_segment() {
       fi
       seg=safe
       ;;
+    git) [ "${T_WORD[$(first_sub $((s + 1)) "$e")]:-}" = commit ] && check_commit $((s + 1)) "$e" ;;
     curl | wget) fetched=1 ;;
     sh | bash | zsh | dash | ksh | fish | python | python3 | ruby | node | perl)
       [ "$fetched" = 1 ] && decide ask "Pipes downloaded content into $base"
