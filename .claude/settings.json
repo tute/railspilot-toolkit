@@ -181,7 +181,10 @@
         "~/.cache/mise",
         "~/.cache/pnpm",
         "~/.local/share/pnpm/store",
-        "~/.local/state/mise"
+        "~/.local/state/mise",
+        "/run/user/1000/pnpm-dir-locks-1000",
+        "/run/user/1000/pnpm-modules-swaps-1000",
+        "/run/user/1000/pnpm-store-operation-locks-1000"
       ]
     },
     "excludedCommands": [
