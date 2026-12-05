@@ -42,7 +42,28 @@ smaller. You can always go faster; you can't easily undo a big untested jump.
   with no test.
 - A test of a state no caller can produce, and the guard that would make it
   reachable.
-- A test of a branch that already has a test at another layer. Grep first.
+- A test of a branch that already has a test, at any layer. Grep first. Input
+  that takes the same branch is the same test: fold it into the existing one.
+- A tautological test. Its setup already holds the asserted result, so it
+  passes whatever the code does. This test checks a sort, but the fixtures
+  already list Alpha before Beta:
+
+  ```ruby
+  get articles_path
+  assert_match "Alpha and Beta", response.body
+  ```
+
+  Build the data so the code has work to do:
+
+  ```ruby
+  create(:article, title: "Beta")
+  create(:article, title: "Alpha")
+  get articles_path
+  assert_match "Alpha and Beta", response.body
+  ```
+
+- A fake of our own class. It hides the code that decides what reaches the
+  vendor. Fake the vendor's client instead.
 
 ## Layers
 
