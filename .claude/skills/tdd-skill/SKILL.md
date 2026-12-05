@@ -42,7 +42,8 @@ smaller. You can always go faster; you can't easily undo a big untested jump.
   with no test.
 - A test of a state no caller can produce, and the guard that would make it
   reachable.
-- A test of a branch that already has a test at another layer. Grep first.
+- A test of a branch that already has a test, at any layer. Grep first. Input
+  that takes the same branch is the same test: fold it into the existing one.
 
 ## Layers
 
