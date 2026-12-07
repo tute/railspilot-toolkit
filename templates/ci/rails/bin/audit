@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-bin/bundler-audit
+bin/bundler-audit check --update
 bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error
 if [ -x bin/importmap ]; then bin/importmap audit; fi
