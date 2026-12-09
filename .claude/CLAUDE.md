@@ -16,6 +16,9 @@
 - No code comments unless I ask. No hardcoded specifics I did not request.
 - Commit right after the work is done and verified (tests, build, live check).
   Do not end by asking whether to commit
+- On a branch that already has commits, commit each change I ask for apart,
+  with subject prefix `[squash #N]` (N: the branch commit it belongs to; no
+  prefix if none). When done and tests pass, run the squash-prep skill.
 
 Rails code and test rules live in `~/.claude/rules/rails.md` and load only
 when touching Ruby, ERB, JS, db or spec files.

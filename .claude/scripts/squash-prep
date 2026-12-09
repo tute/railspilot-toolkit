@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REMOTE="${SQUASH_PREP_REMOTE:-origin}"
+EDITOR_ARG="perl -pi -e 's/^p(?:ick)? (\S+ (?:# )?\[squash #)/fixup \\\$1/'"
+
+usage() {
+  cat >&2 <<'EOF'
+Usage: squash-prep list|reorder|continue|rehearse
+
+  list      Show the base and the commits, oldest first, with N
+  reorder   Save HEAD, then move each squash commit after its target
+  continue  Continue the reorder after you resolve a conflict
+  rehearse  Squash a detached copy, compare trees, print the command
+
+N counts only commits without a "[squash #N]" prefix, from 1 at the oldest
+commit after the base. The base is the merge base of HEAD and the default
+branch of $SQUASH_PREP_REMOTE (default: origin).
+
+Exit codes: 0 done, 1 error, 2 conflict to resolve, 3 tree differs from old HEAD
+EOF
+  exit 1
+}
+
+die() { echo "squash-prep: $*" >&2; exit 1; }
+
+main_ref() {
+  local ref
+  ref=$(git symbolic-ref -q --short "refs/remotes/$REMOTE/HEAD" 2>/dev/null) || ref=""
+  if [ -z "$ref" ]; then
+    if git show-ref --verify --quiet "refs/remotes/$REMOTE/main"; then
+      ref="$REMOTE/main"
+    elif git show-ref --verify --quiet "refs/remotes/$REMOTE/master"; then
+      ref="$REMOTE/master"
+    else
+      die "no $REMOTE/main or $REMOTE/master. Run git fetch $REMOTE."
+    fi
+  fi
+  echo "$ref"
+}
+
+base_sha() { git merge-base HEAD "$(main_ref)"; }
+
+base_name() {
+  local ref
+  ref=$(main_ref)
+  if [ "$(git rev-parse "$ref")" = "$(base_sha)" ]; then echo "$ref"; else base_sha; fi
+}
+
+commits() { git log --reverse --format='%H %s' "$(base_sha)..HEAD"; }
+
+plan() {
+  commits | awk -v mode="$1" '
+    {
+      h = $1; s = substr($0, length($1) + 2)
+      if (match(s, /^\[squash #[0-9]+\]/)) {
+        n = substr(s, 10, RLENGTH - 10) + 0
+        sq[n] = sq[n] h "\n"; line[h] = "     " substr(h, 1, 7) " " s
+        if (n > k) bad = bad "  " substr(h, 1, 7) " " s "\n"
+      } else {
+        k++; tgt[k] = h; line[h] = sprintf("%4d %s %s", k, substr(h, 1, 7), s)
+      }
+    }
+    END {
+      if (bad != "") { printf "squash-prep: these commits name a target that does not exist yet:\n%s", bad > "/dev/stderr"; exit 1 }
+      for (i = 1; i <= k; i++) {
+        out = tgt[i] "\n" sq[i]
+        while (out != "") {
+          j = index(out, "\n"); h = substr(out, 1, j - 1); out = substr(out, j + 1)
+          if (mode == "todo") print "pick " h; else print line[h]
+        }
+      }
+    }'
+}
+
+state_file() { git rev-parse --git-path squash-prep-old-head; }
+
+rebase_running() {
+  [ -d "$(git rev-parse --git-path rebase-merge)" ] || [ -d "$(git rev-parse --git-path rebase-apply)" ]
+}
+
+require_clean() {
+  git diff --quiet && git diff --cached --quiet || die "commit or discard your changes first"
+}
+
+require_branch() {
+  git symbolic-ref -q --short HEAD >/dev/null || die "HEAD is detached. Check out the branch first."
+}
+
+stop_on_conflict() {
+  echo
+  echo "Conflict. Resolve it so the result matches what the branch had, then run:"
+  echo "  git add <files> && squash-prep continue"
+  exit 2
+}
+
+check_diff() {
+  local old
+  old=$(cat "$(state_file)")
+  if git diff --quiet "$old"; then
+    echo "git diff $old is empty."
+  else
+    echo "git diff $old is NOT empty. Explain each difference:"
+    git --no-pager diff --stat "$old"
+    exit 3
+  fi
+}
+
+cmd_list() {
+  echo "base: $(base_name)"
+  plan list
+}
+
+cmd_reorder() {
+  require_branch
+  require_clean
+  rebase_running && die "a rebase is in progress"
+  [ -z "$(git rev-list --merges "$(base_sha)..HEAD")" ] || die "the branch has merge commits"
+  local dir todo base
+  base=$(base_sha)
+  dir=$(mktemp -d)
+  todo="$dir/todo"
+  plan todo > "$todo"
+  [ -s "$todo" ] || die "no commits after the base"
+  git rev-parse HEAD > "$(state_file)"
+  echo "old HEAD: $(cat "$(state_file)")"
+  GIT_SEQUENCE_EDITOR="cp '$todo'" GIT_EDITOR=true \
+    git rebase -i --no-autosquash --no-update-refs "$base" || stop_on_conflict
+  check_diff
+}
+
+cmd_continue() {
+  [ -f "$(state_file)" ] || die "run squash-prep reorder first"
+  if rebase_running; then
+    GIT_EDITOR=true git rebase --continue || stop_on_conflict
+  fi
+  check_diff
+}
+
+cmd_rehearse() {
+  require_branch
+  require_clean
+  rebase_running && die "a rebase is in progress"
+  local branch tip base cmd
+  branch=$(git symbolic-ref --short HEAD)
+  tip=$(git rev-parse HEAD)
+  base=$(base_name)
+  cmd="GIT_SEQUENCE_EDITOR=\"$EDITOR_ARG\" git rebase -i $base"
+
+  git checkout -q --detach
+  if ! eval "GIT_SEQUENCE_EDITOR=\"$EDITOR_ARG\" git rebase -i --no-update-refs $base" >/dev/null 2>&1; then
+    git rebase --abort 2>/dev/null || true
+    git checkout -q "$branch"
+    die "the rehearsal squash stopped on a conflict. Run squash-prep reorder again."
+  fi
+  local squashed left
+  squashed=$(git rev-parse HEAD)
+  left=$(git log --format=%s "$base..HEAD" | grep -c '^\[squash #' || true)
+  git checkout -q "$branch"
+
+  [ "$(git rev-parse HEAD)" = "$tip" ] || die "the rehearsal moved $branch"
+  [ "$(git rev-parse "$squashed^{tree}")" = "$(git rev-parse "$tip^{tree}")" ] ||
+    die "the squashed tree differs from $branch"
+  [ "$left" = 0 ] || die "$left squash commits remain after the rehearsal"
+
+  echo "Rehearsal: squashed tree matches $branch. Back on $branch."
+  echo
+  echo "Commits, oldest first:"
+  plan list
+  echo
+  echo "To squash:"
+  echo "  $cmd"
+  echo "  git push --force-with-lease"
+}
+
+case "${1:-}" in
+  list) cmd_list ;;
+  reorder) cmd_reorder ;;
+  continue) cmd_continue ;;
+  rehearse) cmd_rehearse ;;
+  *) usage ;;
+esac
