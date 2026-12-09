@@ -2,8 +2,8 @@
 """
 Quick validation for Claude Code skills (YAML frontmatter + naming rules).
 
-Derived from dgalarza/claude-code-workflows (MIT):
-https://github.com/dgalarza/claude-code-workflows/blob/main/.agents/skills/skill-creator/scripts/quick_validate.py
+Derived from dgalarza/agent-skills (MIT):
+https://github.com/dgalarza/agent-skills/blob/main/.agents/skills/skill-creator/scripts/quick_validate.py
 
 Extended ALLOWED_PROPERTIES for this repo (agent, argument-hint, context,
 effort, disable-model-invocation).

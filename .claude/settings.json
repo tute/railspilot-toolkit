@@ -144,7 +144,7 @@
     "claudit@quickstop": true,
     "ruby-lsp@claude-plugins-official": true,
     "skill-creator@claude-plugins-official": false,
-    "codebase-readiness@dgalarza-workflows": false,
+    "codebase-readiness@dgalarza-agent-skills": false,
     "code-simplifier@claude-plugins-official": false,
     "evals-skills@hamelsmu-evals-skills": false,
     "cc-plugin-you-should-know@builtin": true
@@ -156,10 +156,10 @@
         "repo": "anthropics/skills"
       }
     },
-    "dgalarza-workflows": {
+    "dgalarza-agent-skills": {
       "source": {
         "source": "github",
-        "repo": "dgalarza/claude-code-workflows"
+        "repo": "dgalarza/agent-skills"
       }
     },
     "hamelsmu-evals-skills": {
