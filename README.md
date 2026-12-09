@@ -84,6 +84,8 @@ the sandbox.
 #### Git & PR
 
 - `commit`: Commit with a well-structured message explaining the why; also generates PR titles/descriptions
+- `squash-prep`: Move `[squash #N]` commits next to their targets, rehearse the squash, and print the
+  command to run (`.claude/scripts/squash-prep`)
 - `railspilot-progress-report`: Monthly client progress reports from merged PRs
 - `visual-review`: Run the app and publish a step-by-step screenshot story of a change for the client
 
