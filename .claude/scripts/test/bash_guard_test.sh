@@ -119,7 +119,16 @@ expect '' \
   $'git reset --soft X && git commit -F - <<\'EOF\'\nH6: curl con --max-time\nEOF\ngit rebase main | tail -3' \
   $'cat <<"EOF" > notes.txt\nrm -rf /\nEOF' \
   $'cat <<EOF\nrm -rf / is bad\nEOF\nls' \
-  'echo $(date) "use curl or wget, not curling"'
+  'echo $(date) "use curl or wget, not curling"' \
+  'git commit -m "Add a" -m "Nothing was tracked."' \
+  $'git commit -m "$(cat <<\'EOF\'\nAdd a\n\nNothing was tracked.\nEOF\n)"' \
+  'git commit --fixup HEAD -m "Add a"' \
+  'git commit --amend --no-edit'
+
+expect deny \
+  'git commit -m "Add a"' \
+  'git commit -am "Add a" -m "Co-Authored-By: A <a@example.com>"' \
+  $'git commit -m "$(cat <<\'EOF\'\nAdd a\nEOF\n)"'
 
 echo
 [ "$failures" -eq 0 ] && echo "all passed" || { echo "$failures failed"; exit 1; }
