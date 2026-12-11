@@ -39,7 +39,6 @@ APIs in development. Use `mise exec -- rails runner` for all scripts.
 - If the sandbox returns errors unrelated to our code (e.g. no open slots,
   endpoint unavailable), note it as a sandbox limitation.
 - Keep scripts self-contained so they can be copy-pasted and re-run.
-- Don't add code comments explaining the test; the PASS/FAIL output is enough.
 
 ## Recording cassettes
 

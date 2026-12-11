@@ -1,6 +1,6 @@
 ---
 name: tdd-skill
-description: Guides TDD implementation via strict Red-Green-Refactor cycles, one piece at a time. Use when implementing features or fixes with TDD, or whenever CLAUDE.md says to use TDD. This skill applies to ALL implementation work — features, bug fixes, refactors with behavior changes. Even "simple" changes benefit from the discipline.
+description: Guides TDD implementation via strict Red-Green-Refactor cycles, one piece at a time. Use when implementing features or fixes with TDD, or whenever CLAUDE.md says to use TDD. Use for behavior changes (features, bug fixes, refactors that change behavior) in a project with tests.
 ---
 
 Implement using strict test-driven development: one Red-Green-Refactor cycle at a

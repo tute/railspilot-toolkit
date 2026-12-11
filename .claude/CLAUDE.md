@@ -1,7 +1,8 @@
 - A SessionStart hook puts mise tools first on PATH. Run project binaries
   directly (rspec, rubocop, rails, etc.), not via `mise exec --`.
 - Plan mode for an architectural decision, or a change across 3+ files.
-- Use the tdd-skill for every code change in a project with tests.
+- Use the tdd-skill for behavior changes in a project with tests. It keeps
+  the code to what the tests demand.
 - For bugs: find the root cause, then write a failing test that reproduces it. Fix after.
 - Ask before you guess. If two readings change the work, ask. Otherwise pick one and say which.
 - Challenge my assumptions. Tell me when my logic is weak, and why.
@@ -13,7 +14,6 @@
   files. Give rm literal paths, never variables.
 - Never draft product feedback with SendFeedback. If Claude Code itself
   misbehaves, say so in one line in chat and move on.
-- No code comments unless I ask. No hardcoded specifics I did not request.
 - Commit right after the work is done and verified (tests, build, live check).
   Do not end by asking whether to commit
 - On a branch that already has commits, commit each change I ask for apart,
