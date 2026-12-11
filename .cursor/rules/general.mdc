@@ -4,8 +4,7 @@ globs:
 alwaysApply: true
 ---
 
-**BEFORE DOING ANYTHING ELSE - INCLUDING THINKING OR RESPONDING:**
-read `CLAUDE.md` file using the Read tool.
+Read `CLAUDE.md` with the Read tool before you start.
 
 If there are alternative solutions that differ substantially, ask me about them
 before proposing concrete implementations, helping me understand what to do and
