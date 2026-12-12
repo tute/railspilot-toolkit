@@ -191,9 +191,11 @@
       "bin/ci",
       "bin/rails *",
       "bin/rspec *",
+      "git *",
       "mise exec -- rails *",
       "mise exec -- rspec *",
-      "psql *"
+      "psql *",
+      "rtk git *"
     ]
   },
   "spinnerTipsEnabled": false,
