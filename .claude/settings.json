@@ -191,11 +191,17 @@
       "bin/ci",
       "bin/rails *",
       "bin/rspec *",
-      "git *",
+      "git add *",
+      "git commit *",
+      "git diff *",
+      "git status *",
       "mise exec -- rails *",
       "mise exec -- rspec *",
       "psql *",
-      "rtk git *"
+      "rtk git add *",
+      "rtk git commit *",
+      "rtk git diff *",
+      "rtk git status *"
     ]
   },
   "spinnerTipsEnabled": false,
