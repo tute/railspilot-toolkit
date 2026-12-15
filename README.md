@@ -92,6 +92,7 @@ the sandbox.
 ### Commands
 
 - `internal-branch-review`: Full review workflow for contributor branches on origin — setup, rebase-check, AC verification, test coverage, staff review, simplify+commit, and a local wrap-up that never pushes (7 steps, resumable with `--from N`)
+- `one-pager`: Run after any answer: Claude rewrites it as a one-page summary you can read on its own (answer, key details, next step and how to know it works)
 - `redo`: Run after any answer: Claude lists its weakest parts and rewrites from scratch until it scores itself 9/10 or higher
 
 #### Productivity

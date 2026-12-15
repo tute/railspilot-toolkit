@@ -19,6 +19,8 @@
 - On a branch that already has commits, commit each change I ask for apart,
   with subject prefix `[squash #N]` (N: the branch commit it belongs to; no
   prefix if none). When done and tests pass, run the squash-prep skill.
+- End any turn that reports on long-running or delegated work with a short
+  status: Goal, Done, Next, Open (or "nothing").
 
 Rails code and test rules live in `~/.claude/rules/rails.md` and load only
 when touching Ruby, ERB, JS, db or spec files.
