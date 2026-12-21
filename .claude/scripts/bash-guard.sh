@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# PreToolUse Bash hook. Allows rm on literal paths inside the project or a
-# temp dir, and lockfile installs. Asks for risky rm and for installs that
-# fetch new code. Stays silent otherwise.
+# PreToolUse Bash hook. Denies file edits (redirects from cat, echo, printf
+# or a heredoc, tee, sed -i, perl -i, inline scripts that write files), so
+# they go through the Edit and Write tools. Allows rm on literal paths inside
+# the project or a temp dir, and lockfile installs. Asks for risky rm and for
+# installs that fetch new code. Stays silent otherwise.
 set -u
 
 input=$(cat)
@@ -84,11 +86,15 @@ w=''
 f=''
 inword=0
 redir=0
+rout=0
 
 flush() {
   if [ "$inword" = 1 ]; then
     if [ "$redir" = 1 ]; then
       redir=0
+      if [ "$rout" = 1 ]; then
+        case $w in /dev/*) ;; *) SEG_OUT[segno]=${SEG_OUT[segno]:-$w} ;; esac
+      fi
     else
       T_WORD[n]=$w T_FLAG[n]=$f T_OP[n]=''
       n=$((n + 1))
@@ -224,7 +230,7 @@ tokenize() {
         ;;
       '&')
         if [ "$nx" = '&' ]; then add_op '&&'; i=$((i + 1))
-        elif [ "$nx" = '>' ]; then flush; redir=1; i=$((i + 1))
+        elif [ "$nx" = '>' ]; then flush; redir=1 rout=1; i=$((i + 1))
         else add_op '&'
         fi
         ;;
@@ -248,6 +254,7 @@ tokenize() {
           while case ${s:i+1:1} in [0-9] | -) true ;; *) false ;; esac; do i=$((i + 1)); done
         else
           redir=1
+          [ "$c" = '>' ] && rout=1 || rout=0
         fi
         ;;
       *) inword=1 w="$w$c" ;;
@@ -272,6 +279,92 @@ risky_text() {
   [[ $1 =~ $fetch_re ]] && printf 'curl or wget'
   return 0
 }
+
+q="[\"']"
+line='[^;'$nl']*'
+write_re='(write_text|write_bytes|writeFileSync|writeFile|appendFileSync|appendFile)\('
+write_re=$write_re'|(File|IO)\.(bin)?write'
+write_re=$write_re'|open\('$line',[[:space:]]*(mode[[:space:]]*=[[:space:]]*)?'$q'[rbt]*[wax+][rbt+]*'$q
+write_re=$write_re'|open[[:space:]]*\(?'$line',[[:space:]]*'$q'[+]?>'
+
+deny_edit() {
+  decide deny "$1. Use the Edit or Write tool to create or change files, not Bash."
+}
+
+check_edit() {
+  local s=$1 e=$2 prev=$3 out=${SEG_OUT[$4]:-} base i a t code='' sub
+  case $prev in '|' | '|&') ;; *) epiped='' ;; esac
+  epiped="$epiped${SEG_BODY[$4]:-}"
+  while [ $s -lt $e ]; do
+    case ${T_WORD[s]} in
+      [A-Za-z_]*=*) s=$((s + 1)) ;;
+      *) break ;;
+    esac
+  done
+  [ $s -lt $e ] || return 0
+  [ "${T_WORD[s]}" = rtk ] && [ $((s + 1)) -lt $e ] && s=$((s + 1))
+  base=${T_WORD[s]##*/}
+
+  if [ -n "$out" ]; then
+    case $base in cat | echo | printf) deny_edit "$base writes $out through a redirect" ;; esac
+    [ -n "${SEG_BODY[$4]:-}" ] && deny_edit "A heredoc writes $out"
+  fi
+
+  i=$((s + 1))
+  while [ $i -lt $e ]; do
+    a=${T_WORD[i]}
+    code="$code$a$nl"
+    case $base in
+      tee)
+        case $a in -* | /dev/*) ;; *) deny_edit "tee writes $a" ;; esac
+        ;;
+      sed)
+        case $a in -i* | --in-place* | -[!ef-]*i*) deny_edit "sed $a edits files in place" ;; esac
+        ;;
+      perl)
+        case $a in
+          -[!-]*)
+            t=${a#-}
+            t=${t%%[CdDeEFIlmMVx]*}
+            case $t in *i*) deny_edit "perl $a edits files in place" ;; esac
+            ;;
+        esac
+        ;;
+    esac
+    i=$((i + 1))
+  done
+
+  code="$epiped$code"
+  case $base in
+    python | python2 | python3 | python3.* | ruby | perl | node)
+      [[ $code =~ $write_re ]] && deny_edit "This $base script writes files"
+      ;;
+    sh | bash | zsh | dash | ksh)
+      [ "${BASH_GUARD_DEPTH:-0}" -lt 3 ] || return 0
+      sub=$(jq -cn --arg c "$code" --arg d "$cwd" '{tool_input: {command: $c}, cwd: $d}' |
+        BASH_GUARD_DEPTH=$((${BASH_GUARD_DEPTH:-0} + 1)) bash "${BASH_SOURCE[0]}" |
+        jq -r 'select(.hookSpecificOutput.permissionDecision == "deny") | .hookSpecificOutput.permissionDecisionReason')
+      [ -n "$sub" ] && decide deny "$sub"
+      ;;
+  esac
+  return 0
+}
+
+i=0
+start=0
+prev=''
+segi=0
+epiped=''
+while [ $i -le $n ]; do
+  if [ $i = $n ] || [ -n "${T_OP[i]}" ]; then
+    [ $i = $n ] && [ "$unclear" = 1 ] && break
+    check_edit "$start" "$i" "$prev" "$segi"
+    segi=$((segi + 1))
+    [ $i -lt $n ] && prev=${T_OP[i]}
+    start=$((i + 1))
+  fi
+  i=$((i + 1))
+done
 
 if [ "$unclear" = 1 ]; then
   case $(risky_text "$cmd") in

@@ -12,6 +12,9 @@
   relative dates ("3 days ago"). Subagents cannot infer "today".
 - Put scratch files in a `mktemp -d` dir and leave them there. Do not rm temp
   files. Give rm literal paths, never variables.
+- Create and change files with the Edit and Write tools. Never edit files
+  through Bash (`cat <<`, `python3 -`, `sed -i`, `ruby -e`). Never chain a
+  file edit with a test run in one Bash call.
 - Never draft product feedback with SendFeedback. If Claude Code itself
   misbehaves, say so in one line in chat and move on.
 - Commit right after the work is done and verified (tests, build, live check).
