@@ -44,6 +44,9 @@ smaller. You can always go faster; you can't easily undo a big untested jump.
   reachable.
 - A test of a branch that already has a test, at any layer. Grep first. Input
   that takes the same branch is the same test: fold it into the existing one.
+- A test for a change that only affects looks (CSS, classes, spacing, markup
+  with the same behavior). Make the change with no test and check it in the
+  browser.
 
 ## Layers
 
